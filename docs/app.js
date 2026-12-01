@@ -170,7 +170,7 @@ function emptyHtml(tab, res) {
   const byFilter = res.conflictSummary.filter((s) => FILTER_CODES.includes(s.code));
   const byTime = res.conflictSummary.filter((s) => !FILTER_CODES.includes(s.code)
     && (tab === "concurrent" || !CONCURRENT_CODES.includes(s.code)));
-  const codes = [...byFilter, ...byTime].slice(0, 3);
+  const codes = (byFilter.length ? byFilter : byTime).slice(0, 3);
   const head = tab === "concurrent" ? "수업 중에 함께 들을 수 있는 조합이 없습니다" : "앞뒤로 이어서 들을 수 있는 조합이 없습니다";
   return `<div class="empty">
     <h3>${head}</h3>
