@@ -173,7 +173,7 @@ test("reasonText: PARENT_TOO_LONG은 실제 분 단위 수치를 넣는다", () 
 test("reasonText: 모든 사유 코드에 문구가 있다", () => {
   const ctx = { child: child(960, 1010), parent: parent(1000, 1050), opts: DEFAULTS };
   for (const code of ["NO_COMMON_DAY", "NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET", "PERIOD_NO_OVERLAP",
-    "PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT", "SEQ_GAP_SHORT", "STAY_TOO_LONG"]) {
+    "PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT", "SEQ_GAP_SHORT", "STAY_TOO_LONG", "TIME_OVERLAP"]) {
     const text = reasonText(code, ctx);
     assert.ok(text && text.length > 4 && text !== code, code);
   }
@@ -253,4 +253,49 @@ test("sortPairs: 체류시간·수강료가 같으면 대상 확인이 필요 �
   const clean = { stay: 110, totalPrice: 100000, child: { start: 960, targetNote: null }, parent: { start: 1020, targetNote: null } };
   assert.deepEqual(sortPairs([noted, clean], "stay"), [clean, noted]);
   assert.deepEqual(sortPairs([noted, clean], "price"), [clean, noted]);
+});
+
+// ---- 최종 리뷰 반영 ----
+
+test("두 수업 시간이 겹치면 TIME_OVERLAP 사유가 붙는다", () => {
+  const r = evaluatePair(child(960, 1010), parent(985, 1035), ANY);
+  assert.equal(r.type, "conflict");
+  assert.ok(r.reasons.includes("TIME_OVERLAP"));
+  assert.ok(!r.reasons.includes("SEQ_GAP_SHORT"));
+  const far = evaluatePair(child(960, 1010), parent(840, 890), ANY);
+  assert.ok(!far.reasons.includes("TIME_OVERLAP"));
+  assert.equal(reasonText("TIME_OVERLAP", {}), "두 수업 시간이 겹쳐 이어서 들을 수 없음");
+});
+
+test("findCombos: 겹치는 강좌만 있어도 연결형 탭에 보여 줄 사유가 남는다", () => {
+  const res = findCombos([child(960, 1010), parent(360, 1310)], ANY);
+  const seqCodes = res.conflictSummary.map((s) => s.code)
+    .filter((c) => !["PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT"].includes(c));
+  assert.deepEqual(seqCodes, ["TIME_OVERLAP"]);
+});
+
+test("사유 요약은 수업 길이가 모두 같은지(uniform)를 알려 준다", () => {
+  const c = child(960, 1010);
+  const same = findCombos([c, parent(960, 1010), parent(965, 1015)], ANY);
+  assert.equal(same.conflictSummary.find((s) => s.code === "PARENT_TOO_LONG").uniform, true);
+  const mixed = findCombos([c, parent(960, 1010), parent(960, 1050)], ANY);
+  assert.equal(mixed.conflictSummary.find((s) => s.code === "PARENT_TOO_LONG").uniform, false);
+  assert.equal(mixed.concurrentBlockers.find((s) => s.code === "PARENT_TOO_LONG").uniform, false);
+});
+
+test("sortPairs: 체류시간순은 동점일 때 대상 확인이 필요 없는 조합을 수강료보다 먼저 본다", () => {
+  const cheapNoted = { stay: 110, totalPrice: 100000, child: { start: 960, targetNote: null }, parent: { start: 900, targetNote: "수강 대상 조건 원문 확인" } };
+  const cleanPricier = { stay: 110, totalPrice: 110000, child: { start: 960, targetNote: null }, parent: { start: 900, targetNote: null } };
+  assert.deepEqual(sortPairs([cheapNoted, cleanPricier], "stay"), [cleanPricier, cheapNoted]);
+  assert.deepEqual(sortPairs([cleanPricier, cheapNoted], "price"), [cheapNoted, cleanPricier]);
+});
+
+test("실데이터: 체류시간순과 수강료순의 첫 조합이 다르고, 체류시간순 첫 조합에는 대상 확인 표시가 없다", () => {
+  const data = JSON.parse(readFileSync(new URL("../docs/data/courses.json", import.meta.url), "utf8"));
+  const res = findCombos(data.courses, { ...ANY, visitDays: ["월", "화", "수", "목", "금"] });
+  const byStay = sortPairs(res.sequential, "stay")[0];
+  const byPrice = sortPairs(res.sequential, "price")[0];
+  assert.equal(byStay.child.targetNote, null);
+  assert.equal(byStay.parent.targetNote, null);
+  assert.notEqual(byStay, byPrice);
 });

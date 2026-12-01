@@ -15,6 +15,8 @@ PORTAL_ID = "15101610"
 OPEN_END = "9999-12-31"
 TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})~(\d{1,2}):(\d{2})$")
 CHECK_TARGET = "수강 대상 조건 원문 확인"
+OPEN_USE = "자유이용 강좌, 이용 시간 원문 확인"
+OPEN_USE_MINUTES = 180  # 이보다 긴 '강좌'는 정해진 수업이 아니라 운영시간 표기로 본다
 
 
 def parse_time(s):
@@ -88,6 +90,8 @@ def build(rows, month, source):
         role, note = role_of(r["강습반"].strip(), r["강좌코드명"].strip())
         if note is None and "실버" in r["강좌명"]:
             note = CHECK_TARGET  # 강습반은 '성인남여'지만 강좌명이 대상을 좁히는 경우
+        if note is None and time[1] - time[0] >= OPEN_USE_MINUTES:
+            note = OPEN_USE
         course = {
             "id": r["일련번호"].strip(),
             "courseNo": r["강좌번호"].strip(),

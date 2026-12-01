@@ -6,7 +6,7 @@ const OPEN_END = "9999-12-31";
 
 // 사유 요약에서 건수가 같을 때의 표시 순서이자, 한 쌍 안에서 사유를 나열하는 순서.
 const CODE_ORDER = [
-  "PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT", "SEQ_GAP_SHORT", "STAY_TOO_LONG",
+  "PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT", "TIME_OVERLAP", "SEQ_GAP_SHORT", "STAY_TOO_LONG",
   "NO_COMMON_DAY", "NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET", "PERIOD_NO_OVERLAP",
 ];
 
@@ -67,7 +67,8 @@ export function evaluatePair(child, parent, query, opts = DEFAULTS) {
   else if (child.end + opts.seqGap <= parent.start) order = "childFirst";
 
   const seqReasons = [];
-  if (!order && (parent.end <= child.start || child.end <= parent.start)) seqReasons.push("SEQ_GAP_SHORT");
+  const apart = parent.end <= child.start || child.end <= parent.start;
+  if (!order) seqReasons.push(apart ? "SEQ_GAP_SHORT" : "TIME_OVERLAP");
   if (order && span > opts.maxStay) seqReasons.push("STAY_TOO_LONG");
 
   if (order && seqReasons.length === 0 && filterReasons.length === 0) {
@@ -84,8 +85,15 @@ function summarize(pairs, pick) {
   for (const pair of pairs) {
     for (const code of pick(pair)) {
       const entry = byCode.get(code);
-      if (entry) entry.count += 1;
-      else byCode.set(code, { code, count: 1, example: pair });
+      if (!entry) {
+        byCode.set(code, { code, count: 1, example: pair, uniform: true });
+        continue;
+      }
+      entry.count += 1;
+      // 대표 사례의 수업 길이를 문구에 써도 되는지: 모든 쌍의 두 수업 길이가 같을 때만 true.
+      const ex = entry.example;
+      if (pair.child.end - pair.child.start !== ex.child.end - ex.child.start
+        || pair.parent.end - pair.parent.start !== ex.parent.end - ex.parent.start) entry.uniform = false;
     }
   }
   return [...byCode.values()].sort(
@@ -124,13 +132,14 @@ export function findCombos(courses, query, opts = DEFAULTS) {
 }
 
 export function sortPairs(pairs, key) {
-  const primary = key === "price" ? "totalPrice" : "stay";
-  const secondary = key === "price" ? "stay" : "totalPrice";
   const notes = (p) => (p.child.targetNote ? 1 : 0) + (p.parent.targetNote ? 1 : 0);
-  return [...pairs].sort(
-    (a, b) => a[primary] - b[primary] || a[secondary] - b[secondary] || notes(a) - notes(b)
-      || a.child.start - b.child.start || a.parent.start - b.parent.start,
-  );
+  const starts = (a, b) => a.child.start - b.child.start || a.parent.start - b.parent.start;
+  // 체류시간순: 체류시간 → 대상 확인이 필요 없는 조합 → 수강료.
+  // 수강료순: 수강료 → 체류시간 → 대상 확인이 필요 없는 조합.
+  const compare = key === "price"
+    ? (a, b) => a.totalPrice - b.totalPrice || a.stay - b.stay || notes(a) - notes(b) || starts(a, b)
+    : (a, b) => a.stay - b.stay || notes(a) - notes(b) || a.totalPrice - b.totalPrice || starts(a, b);
+  return [...pairs].sort(compare);
 }
 
 export function reasonText(code, ctx = {}) {
@@ -150,6 +159,8 @@ export function reasonText(code, ctx = {}) {
       if (both && parent.end === child.end) return "보호자 수업 종료가 자녀 수업 종료와 같아 맞이 시간이 없음";
       if (both && parent.end > child.end) return "보호자 수업이 자녀 수업보다 늦게 끝나 맞이 시간이 없음";
       return `보호자 수업 종료 뒤 맞이 여유 ${opts.pickup}분이 부족함`;
+    case "TIME_OVERLAP":
+      return "두 수업 시간이 겹쳐 이어서 들을 수 없음";
     case "SEQ_GAP_SHORT":
       return `두 수업 사이 간격이 ${opts.seqGap}분보다 짧아 이어서 듣기 어려움`;
     case "STAY_TOO_LONG":

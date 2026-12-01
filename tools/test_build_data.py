@@ -119,6 +119,12 @@ class Build(unittest.TestCase):
         out = bd.build(rows, "2026-12", SOURCE)
         self.assertEqual(out["courses"][0]["targetNote"], "수강 대상 조건 원문 확인")
 
+    def test_all_day_open_use_course_gets_note(self):
+        rows = [row(일련번호="G", 강좌번호="30", 강습반="전체", 강좌코드명="헬스", 강좌명="헬스 (월~일)",
+                    시작종료시간="06:00~21:50")]
+        out = bd.build(rows, "2026-12", SOURCE)
+        self.assertEqual(out["courses"][0]["targetNote"], "자유이용 강좌, 이용 시간 원문 확인")
+
     def test_duplicate_course_number_keeps_latest_start_month(self):
         rows = [
             row(일련번호="OLD", 강좌번호="10", 시작월="2026-06-01", 시작종료일자="2026-06-01~9999-12-31"),

@@ -4,6 +4,8 @@ import { DEFAULTS, FILTER_CODES, evaluatePair, findCombos, sortPairs, reasonText
 const DAYS = ["월", "화", "수", "목", "금", "토"];
 const PAGE = 30;
 const CONCURRENT_CODES = ["PARENT_TOO_LONG", "HANDOFF_SHORT", "PICKUP_SHORT"];
+// 이용자가 화면에서 바로 바꿀 수 있는 조건 때문에 걸린 사유.
+const USER_CODES = ["NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET"];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => (
@@ -125,7 +127,7 @@ function cardHtml(pair) {
     </ul>
     <div class="combo-foot">
       <dl>
-        <div><dt>함께 가는 요일</dt><dd>${pair.commonDays.join(", ")}</dd></div>
+        <div><dt>함께 가는 요일</dt><dd>${esc(pair.commonDays.join(", "))}</dd></div>
         <div><dt>합산 수강료</dt><dd>${won(pair.totalPrice)}</dd></div>
       </dl>
       <a class="apply" href="${esc(child.link)}" target="_blank" rel="noopener">공식 수강신청 페이지 열기</a>
@@ -137,7 +139,10 @@ function cardHtml(pair) {
 
 function summaryList(items) {
   return `<ol>${items.map((s) => {
-    const ctx = s.code === "PARENT_TOO_LONG" ? { ...s.example, opts: state.opts } : { opts: state.opts };
+    // 대표 사례의 분 수치는 모든 쌍의 수업 길이가 같을 때만 쓴다.
+    // 운영시간 전체가 적힌 자유이용 강좌(예: 헬스 06:00~21:50)의 분 수치는 수업 길이가 아니므로 쓰지 않는다.
+    const exampleOk = s.uniform && s.example.parent.end - s.example.parent.start < 180;
+    const ctx = s.code === "PARENT_TOO_LONG" && exampleOk ? { ...s.example, opts: state.opts } : { opts: state.opts };
     return `<li>${esc(reasonText(s.code, ctx))} <span>${s.count.toLocaleString("ko-KR")}쌍</span></li>`;
   }).join("")}</ol>`;
 }
@@ -166,15 +171,16 @@ function emptyHtml(tab, res) {
       </div>`;
     }
   }
-  // 요일·시간대·예산 때문에 걸린 사유가 있으면 그것부터 보여 준다(이용자가 바로 바꿀 수 있는 조건).
-  const byFilter = res.conflictSummary.filter((s) => FILTER_CODES.includes(s.code));
-  const byTime = res.conflictSummary.filter((s) => !FILTER_CODES.includes(s.code)
-    && (tab === "concurrent" || !CONCURRENT_CODES.includes(s.code)));
-  const codes = (byFilter.length ? byFilter : byTime).slice(0, 3);
+  // 바꿀 수 있는 조건(요일·시간대·예산) 사유를 먼저, 그다음 이 탭에 해당하는 시간 사유, 마지막에 나머지.
+  const timeCodes = (code) => !FILTER_CODES.includes(code) && (tab === "concurrent") === CONCURRENT_CODES.includes(code);
+  const byUser = res.conflictSummary.filter((s) => USER_CODES.includes(s.code));
+  const byTime = res.conflictSummary.filter((s) => timeCodes(s.code));
+  const byOther = res.conflictSummary.filter((s) => FILTER_CODES.includes(s.code) && !USER_CODES.includes(s.code));
+  const codes = [...byUser, ...byTime, ...byOther].slice(0, 3);
   const head = tab === "concurrent" ? "수업 중에 함께 들을 수 있는 조합이 없습니다" : "앞뒤로 이어서 들을 수 있는 조합이 없습니다";
   return `<div class="empty">
     <h3>${head}</h3>
-    <p>후보 ${res.counts.pairs.toLocaleString("ko-KR")}쌍이 아래 이유로 제외됐습니다. 방문 요일이나 시간대를 넓히거나 예산을 비워 보세요.</p>
+    <p>후보 ${res.counts.pairs.toLocaleString("ko-KR")}쌍이 아래 이유로 제외됐습니다. ${byUser.length ? "방문 요일이나 시간대를 넓히거나 예산을 비워 보세요." : "자녀 강좌나 보호자 종목, 여유 시간 설정을 바꿔 보세요."}</p>
     ${summaryList(codes)}
     ${satNote()}
   </div>`;
@@ -209,7 +215,7 @@ function render() {
   const sameStay = pairs.length > 1 && pairs.every((p) => p.stay === pairs[0].stay);
   $("sort-note").hidden = !sameStay;
   if (sameStay) {
-    $("sort-note").textContent = `지금 조건에서는 모든 조합의 체류시간이 ${pairs[0].stay}분으로 같아, 두 정렬 모두 합산 수강료가 낮은 순으로 보입니다.`;
+    $("sort-note").textContent = `지금 조건에서는 모든 조합의 체류시간이 ${pairs[0].stay}분으로 같습니다. 체류시간순은 대상 확인이 필요 없는 조합을 먼저, 수강료순은 합산 수강료가 낮은 조합을 먼저 보여 줍니다.`;
   }
   if (!pairs.length) {
     $("panel").innerHTML = emptyHtml(tab, res);
