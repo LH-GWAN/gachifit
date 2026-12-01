@@ -125,8 +125,9 @@ export function findCombos(courses, query, opts = DEFAULTS) {
 export function sortPairs(pairs, key) {
   const primary = key === "price" ? "totalPrice" : "stay";
   const secondary = key === "price" ? "stay" : "totalPrice";
+  const notes = (p) => (p.child.targetNote ? 1 : 0) + (p.parent.targetNote ? 1 : 0);
   return [...pairs].sort(
-    (a, b) => a[primary] - b[primary] || a[secondary] - b[secondary]
+    (a, b) => a[primary] - b[primary] || a[secondary] - b[secondary] || notes(a) - notes(b)
       || a.child.start - b.child.start || a.parent.start - b.parent.start,
   );
 }

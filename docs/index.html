@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>같이핏 | 아이와 보호자의 올림픽수영장 동행 강좌 조합</title>
+  <meta name="description" content="올림픽수영장 강좌정보(공공데이터)로 자녀 강좌와 보호자 강좌를 한 번의 방문에 묶어 주는 시간표 계산 서비스">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b6e8e'/%3E%3Crect x='5' y='8' width='16' height='6' rx='3' fill='%23ffc83d'/%3E%3Crect x='11' y='18' width='16' height='6' rx='3' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="pool">
+    <div class="wrap">
+      <p class="wordmark">같이핏</p>
+      <h1>아이 수업을 기다리던 시간,<br>내 운동 시간으로.</h1>
+      <p class="lede">올림픽수영장 강좌 시간표에서 자녀 강좌와 보호자 강좌가 한 번의 방문에 함께 들어가는 조합을 계산합니다.</p>
+      <p class="basis" id="basis" aria-live="polite">강좌 데이터를 불러오는 중입니다.</p>
+    </div>
+  </header>
+
+  <main class="wrap layout">
+    <section class="conditions" aria-labelledby="cond-title">
+      <h2 id="cond-title">방문 조건</h2>
+
+      <fieldset>
+        <legend>방문할 수 있는 요일</legend>
+        <div class="chips" id="days"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>방문할 수 있는 시간대</legend>
+        <div class="time-range">
+          <label><span class="sr-only">시작 시각</span><select id="from"></select></label>
+          <span aria-hidden="true">부터</span>
+          <label><span class="sr-only">종료 시각</span><select id="to"></select></label>
+          <span aria-hidden="true">까지</span>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="child">자녀가 들을 강좌</label>
+        <select id="child"></select>
+      </div>
+
+      <fieldset>
+        <legend>보호자가 하고 싶은 종목 <span class="hint">고르지 않으면 전체</span></legend>
+        <div class="chips" id="categories"></div>
+      </fieldset>
+
+      <div class="field">
+        <label for="budget">두 강좌 합산 예산 <span class="hint">비워 두면 제한 없음</span></label>
+        <div class="with-unit"><input id="budget" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 120000"><span>원</span></div>
+      </div>
+
+      <details class="advanced">
+        <summary>여유 시간 바꾸기</summary>
+        <div class="slider"><label for="opt-handoff">자녀를 맡긴 뒤 준비 여유</label><input id="opt-handoff" type="range" min="0" max="20" step="5"><output id="out-handoff"></output></div>
+        <div class="slider"><label for="opt-pickup">자녀 맞이 여유</label><input id="opt-pickup" type="range" min="0" max="20" step="5"><output id="out-pickup"></output></div>
+        <div class="slider"><label for="opt-gap">앞뒤 수업 사이 이동 간격</label><input id="opt-gap" type="range" min="5" max="30" step="5"><output id="out-gap"></output></div>
+        <p class="hint">기본값은 모두 10분입니다. 개인정보는 입력받지도 저장하지도 않습니다.</p>
+      </details>
+    </section>
+
+    <section class="results" aria-labelledby="res-title">
+      <h2 id="res-title">함께 갈 수 있는 시간표</h2>
+      <div class="tabs" role="tablist" aria-label="조합 유형">
+        <button role="tab" id="tab-concurrent" data-tab="concurrent" aria-controls="panel">수업 중 함께 <span class="count" id="count-concurrent">0</span></button>
+        <button role="tab" id="tab-sequential" data-tab="sequential" aria-controls="panel">앞뒤로 이어서 <span class="count" id="count-sequential">0</span></button>
+      </div>
+      <p class="tab-desc" id="tab-desc"></p>
+      <div class="sortbar" id="sortbar">
+        <span id="sort-label">정렬</span>
+        <div class="seg" role="group" aria-labelledby="sort-label">
+          <button type="button" data-sort="stay">총 체류시간 짧은 순</button>
+          <button type="button" data-sort="price">합산 수강료 낮은 순</button>
+        </div>
+      </div>
+      <div id="panel" role="tabpanel" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <section class="principle">
+    <div class="wrap">
+      <h2>계산 원리</h2>
+      <p class="principle-lede">'수업 중 함께'는 자녀 수업이 시작되고 인계 여유가 지난 뒤 보호자 수업이 시작하고, 보호자 수업이 끝나고 맞이 여유가 지난 뒤 자녀 수업이 끝나는 조합입니다. 아래 세 사례는 계산 방식을 보여 주려고 만든 가상의 시간표이며 실제 개설 강좌가 아닙니다.</p>
+      <div class="examples" id="examples"></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <ul>
+        <li>자녀 수업 중 보호자가 자리를 비워도 되는지, 잔여석이 있는지는 시설과 접수처에서 확인하세요. 정원은 강좌 규모이며 남은 자리가 아닙니다.</li>
+        <li>요일에 괄호로 표기된 토요일은 운영 여부가 분명하지 않아 계산에 넣지 않았습니다.</li>
+        <li>강습반 이름만으로 대상을 알 수 없는 강좌는 '대상 확인' 표시를 붙였습니다. 수강 대상과 할인·환불 조건은 공식 수강신청 페이지에서 확인하세요.</li>
+        <li>이 서비스는 개인정보를 수집하거나 저장하지 않습니다. 계산은 모두 이 브라우저 안에서 이루어집니다.</li>
+      </ul>
+      <p class="source">데이터 출처: <a href="https://www.data.go.kr/data/15101610/fileData.do" target="_blank" rel="noopener">공공데이터포털, 한국체육산업개발주식회사_올림픽수영장 강좌정보</a> (이용허락범위 제한 없음). <span id="source-basis"></span></p>
+      <p class="source">같이핏은 2026년도 공공데이터 활용 경진대회 출품용으로 개인이 만든 서비스이며, 한국체육산업개발(주)의 공식 서비스가 아닙니다.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

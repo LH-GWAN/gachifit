@@ -114,6 +114,11 @@ class Build(unittest.TestCase):
         self.assertEqual(m["counts"]["child"], 1)
         self.assertEqual(m["counts"]["parent"], 1)
 
+    def test_silver_class_name_gets_target_note(self):
+        rows = [row(일련번호="S", 강좌번호="20", 강습반="성인남여", 강좌명="15시 월자유수영(실버반)보조풀")]
+        out = bd.build(rows, "2026-12", SOURCE)
+        self.assertEqual(out["courses"][0]["targetNote"], "수강 대상 조건 원문 확인")
+
     def test_duplicate_course_number_keeps_latest_start_month(self):
         rows = [
             row(일련번호="OLD", 강좌번호="10", 시작월="2026-06-01", 시작종료일자="2026-06-01~9999-12-31"),

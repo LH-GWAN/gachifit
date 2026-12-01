@@ -247,3 +247,10 @@ test("실데이터 시연 시나리오: 16시 어린이 고급1(월수금) + 수
   assert.equal(first.stay, 110);
   assert.ok(res.sequential.some((x) => x.order === "parentFirst" && x.parent.start === 900 && x.parent.end === 950));
 });
+
+test("sortPairs: 체류시간·수강료가 같으면 대상 확인이 필요 없는 조합이 먼저", () => {
+  const noted = { stay: 110, totalPrice: 100000, child: { start: 960, targetNote: null }, parent: { start: 900, targetNote: "수강 대상 조건 원문 확인" } };
+  const clean = { stay: 110, totalPrice: 100000, child: { start: 960, targetNote: null }, parent: { start: 1020, targetNote: null } };
+  assert.deepEqual(sortPairs([noted, clean], "stay"), [clean, noted]);
+  assert.deepEqual(sortPairs([noted, clean], "price"), [clean, noted]);
+});

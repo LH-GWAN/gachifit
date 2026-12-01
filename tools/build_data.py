@@ -86,6 +86,8 @@ def build(rows, month, source):
             continue
         days, optional = parse_days(r["요일"])
         role, note = role_of(r["강습반"].strip(), r["강좌코드명"].strip())
+        if note is None and "실버" in r["강좌명"]:
+            note = CHECK_TARGET  # 강습반은 '성인남여'지만 강좌명이 대상을 좁히는 경우
         course = {
             "id": r["일련번호"].strip(),
             "courseNo": r["강좌번호"].strip(),
