@@ -194,6 +194,8 @@ select, input[type="text"] {
 .seg button + button { border-left: 1.5px solid var(--line); }
 .seg button[aria-pressed="true"] { background: var(--tile); font-weight: 700; }
 
+.sort-note { margin-top: 8px; font-size: 0.86rem; color: var(--ink-soft); }
+
 #panel { margin-top: 16px; display: grid; gap: 16px; }
 
 .combo {

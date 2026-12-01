@@ -10,7 +10,8 @@ const CODE_ORDER = [
   "NO_COMMON_DAY", "NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET", "PERIOD_NO_OVERLAP",
 ];
 
-const FILTER_CODES = ["NO_COMMON_DAY", "NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET", "PERIOD_NO_OVERLAP"];
+// 시간 관계가 아니라 이용자가 고른 조건(요일·시간대·예산)이나 운영기간 때문에 걸리는 사유.
+export const FILTER_CODES = ["NO_COMMON_DAY", "NOT_ON_VISIT_DAY", "OUT_OF_WINDOW", "OVER_BUDGET", "PERIOD_NO_OVERLAP"];
 
 function budgetLimit(budget) {
   return typeof budget === "number" && Number.isFinite(budget) && budget > 0 ? budget : null;

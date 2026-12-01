@@ -1,5 +1,5 @@
 // 화면 연결만 담당한다. 조합·충돌 계산은 모두 combine.js에 있다.
-import { DEFAULTS, evaluatePair, findCombos, sortPairs, reasonText } from "./combine.js";
+import { DEFAULTS, FILTER_CODES, evaluatePair, findCombos, sortPairs, reasonText } from "./combine.js";
 
 const DAYS = ["월", "화", "수", "목", "금", "토"];
 const PAGE = 30;
@@ -166,7 +166,11 @@ function emptyHtml(tab, res) {
       </div>`;
     }
   }
-  const codes = res.conflictSummary.filter((s) => tab === "concurrent" || !CONCURRENT_CODES.includes(s.code)).slice(0, 3);
+  // 요일·시간대·예산 때문에 걸린 사유가 있으면 그것부터 보여 준다(이용자가 바로 바꿀 수 있는 조건).
+  const byFilter = res.conflictSummary.filter((s) => FILTER_CODES.includes(s.code));
+  const byTime = res.conflictSummary.filter((s) => !FILTER_CODES.includes(s.code)
+    && (tab === "concurrent" || !CONCURRENT_CODES.includes(s.code)));
+  const codes = [...byFilter, ...byTime].slice(0, 3);
   const head = tab === "concurrent" ? "수업 중에 함께 들을 수 있는 조합이 없습니다" : "앞뒤로 이어서 들을 수 있는 조합이 없습니다";
   return `<div class="empty">
     <h3>${head}</h3>
@@ -202,6 +206,11 @@ function render() {
 
   const pairs = sortPairs(res[tab], state.sort);
   $("sortbar").hidden = pairs.length < 2;
+  const sameStay = pairs.length > 1 && pairs.every((p) => p.stay === pairs[0].stay);
+  $("sort-note").hidden = !sameStay;
+  if (sameStay) {
+    $("sort-note").textContent = `지금 조건에서는 모든 조합의 체류시간이 ${pairs[0].stay}분으로 같아, 두 정렬 모두 합산 수강료가 낮은 순으로 보입니다.`;
+  }
   if (!pairs.length) {
     $("panel").innerHTML = emptyHtml(tab, res);
     return;
