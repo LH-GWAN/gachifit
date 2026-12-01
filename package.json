@@ -1,0 +1,6 @@
+{
+  "name": "gachifit",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/*.mjs && python3 -m unittest tools/test_build_data.py" }
+}
